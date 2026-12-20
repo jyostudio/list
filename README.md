@@ -31,7 +31,7 @@ npm install @jyostudio/list
 1.  **`dist/list.js`** (默认):
     *   不包含 `JSONSchema` 依赖。
     *   适用于不需要 JSON Schema 验证的场景，体积更小。
-    *   代码中的 `[Function, JSONSchema]` 已被替换为 `Function`。
+    *   构建时使用无 Schema 的校验模块，元素类型只接受构造器。
 
 2.  **`dist/list-with-json-schema.js`**:
     *   包含完整的 `JSONSchema` 支持。
@@ -47,11 +47,23 @@ import List from "@jyostudio/list";
 import List from "@jyostudio/list/dist/list-with-json-schema.js";
 ```
 
+源码按职责拆分在 `src/` 下：`list.ts` 负责公开类 API，`read-only-list.ts` 负责只读抽象，`types.ts` 负责类型映射，`internal/` 负责代理、类型校验和构建变体，`operations/` 负责集合操作。`src/index.ts` 只作为稳定的公共导出入口。
+
 ## 用法
 
 ### 1. 创建列表
 
 支持多种初始化方式，必须指定列表元素的类型。
+
+所有列表都允许显式存储 `null`，但拒绝 `undefined`；`null` 本身不能作为元素类型。Schema 版也允许空值，非空元素仍需通过 Schema 校验。`find` 和 `findLast` 找到空值返回 `null`，未找到返回 `undefined`。开启 `strictNullChecks` 时，索引、迭代和回调的元素类型均为 `ListValue<T>`（即 `NativeType<T> | null`）。
+
+```ts
+const values = new List(Number, [1, null, 3]);
+values[0] = null;
+values.add(null);
+values.remove(null); // 删除第一个空值
+const labels = values.convertAll(String, n => n === null ? null : n.toFixed());
+```
 
 ```javascript
 import List from "@jyostudio/list";
@@ -212,6 +224,60 @@ const fn = overload()
 fn(new List(Number, [1, 2]));
 fn(new List(String, ["a", "b"]));
 ```
+
+### 9. 构建与 overload AOT
+
+本库要求 `@jyostudio/overload` 最低 0.2.0，并在构建脚本中接入 `@jyostudio/overload/esbuild` 提供的 AOT 插件：
+
+```js
+import overloadPlugin from "@jyostudio/overload/esbuild";
+
+await esbuild.build({
+    entryPoints: ["src/index.ts"],
+    bundle: true,
+    format: "esm",
+    outfile: "dist/list-with-json-schema.js",
+    plugins: [overloadPlugin({ onReport: console.log })]
+});
+```
+
+- 源码中固定签名的重载注册链均以 `.compile()` 结尾，既供 AOT 插件静态识别，也启用编译后的运行时分派模板。
+- 构建输出中的 `modules`、`declarations`、`direct`、`guarded`、`crossFile`、`fallback` 为插件统计；未识别的声明与间接调用会保留运行时决议。
+- `List.T(Type)` 代理提供 `##INNER_TYPE##`/`@@INNER_TYPE@@` 类型标记，overload 0.2.0 会据此区分不同元素类型的 `List`，并拒绝元素类型不匹配的列表。
+
+TypeScript 5.4 及以上版本可以直接从内置构造器推导原始值类型。`List.T` 已绑定元素类型，创建实例时无需再传构造器。
+
+```ts
+const Numbers = List.T(Number);
+const values = new Numbers([1, 2]); // List<number>
+const labels = values.convertAll(String, n => n === null ? null : n.toFixed()); // List<string>
+```
+
+开发命令：
+
+```bash
+npm install
+npm test          # 构建两个版本，检查消费端声明、类型安全和运行时行为
+npm run test:types # 单独检查已构建的声明
+npm run benchmark  # 比较已构建的默认版和原生 Array
+npm run doc
+```
+
+### 10. 性能与批量操作
+
+优先用 `addRange` 批量追加、`for...of` 或 `forEach` 遍历。下标语法每次都经过 Proxy。高频随机访问可在循环外缓存绑定好的 `get` 和 `set`，避免每次都解析代理属性。`get` 越界返回 `undefined`；`set` 只允许覆盖已有元素，仍检查类型。只读视图只提供 `get`。
+
+```ts
+const { get, set, length } = values;
+for (let i = 0; i < length; i++) {
+    const n = get(i);
+    if (n != null) set(i, n + 1);
+}
+```
+
+`insertRange` 先校验输入，再一次性插入。`removeAll` 从后向前执行谓词，再按原顺序压缩保留项，使用 O(n) 临时标记空间。谓词不应增删列表元素；检测到长度改变会抛错，回调自身的修改不会回滚。
+
+基准脚本在独立 Node 进程中运行各实现，预热 5 轮，取 11 轮中位数，准备数据和校验结果不计时。默认 50,000 个元素；批量插入为中间插入 4,000 项，删除为 20,000 项中删除偶数。原生对照分别使用 `splice` 和原地压缩。要比较两个版本，先将旧版独立 ESM 产物保存为 `before.mjs`，再构建新版并运行 `npm run benchmark -- ./before.mjs`。不同引擎、数据类型和机器负载会影响结果。
 
 ## 许可证
 

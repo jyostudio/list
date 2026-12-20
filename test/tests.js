@@ -37,6 +37,18 @@ describe('List 类', function () {
             expect(list2.length).to.equal(3);
             expect(list2[0]).to.equal(1);
         });
+
+        it('应支持不同类型列表的复制与克隆，并拒绝元素类型不匹配的列表', function () {
+            const strList = new List(String, ["a", "b"]);
+            expect(new List(String, strList).toArray()).to.deep.equal(["a", "b"]);
+            expect(strList.clone().toArray()).to.deep.equal(["a", "b"]);
+            expect(() => new List(Number, new List(String, ["1"]))).to.throw();
+        });
+
+        it('应拒绝 null 或 undefined 作为元素类型', function () {
+            expect(() => new List(null)).to.throw();
+            expect(() => new List(undefined)).to.throw();
+        });
     });
 
     describe('属性', function () {
@@ -429,6 +441,16 @@ describe('List 类', function () {
                 const T1 = List.T(Number);
                 const T2 = List.T(Number);
                 expect(T1).to.equal(T2);
+            });
+
+            it('应暴露元素类型标记供 overload 识别', function () {
+                const NumberList = List.T(Number);
+                expect('##INNER_TYPE##' in NumberList).to.be.true;
+                expect(NumberList['##INNER_TYPE##']).to.equal(Number);
+
+                const list = new NumberList([1, 2]);
+                expect('@@INNER_TYPE@@' in list).to.be.true;
+                expect(list['@@INNER_TYPE@@']).to.equal(Number);
             });
         });
     });
