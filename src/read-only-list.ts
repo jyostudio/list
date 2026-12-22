@@ -1,5 +1,5 @@
 import type List from "./list.js";
-import type { BoundList, Builtin, ConstructorType, Converter, ForEachCallback, ListValue, Predicate } from "./types.js";
+import type { Builtin, ConstructorType, Converter, ForEachCallback, ListValue, Predicate } from "./types.js";
 
 /**
  * 只读的强类型对象列表
@@ -17,14 +17,6 @@ export abstract class ReadOnlyList<T> {
 
     /** 按下标读取，越界返回 undefined。 */
     abstract get(index: number): ListValue<T> | undefined;
-
-    /**
-     * 获取指定元素类型的 List 类型
-     * @param _innerType 元素类型构造函数
-     */
-    static T<T>(_innerType: ConstructorType<T>): BoundList<T> {
-        throw new Error("Method not implemented.");
-    }
 
     /**
      * 合并两个 List

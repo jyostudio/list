@@ -1,7 +1,7 @@
 {
   "name": "@jyostudio/list",
-  "version": "0.2.0",
-  "description": "list",
+  "version": "0.2.1",
+  "description": "强类型对象列表：运行时元素校验、显式 null 语义、只读视图、双构建版本（含/不含 JSON Schema）与 overload 类型标记。",
   "source": "src/index.ts",
   "main": "dist/list.js",
   "unpkg": "dist/list.js",
@@ -10,19 +10,24 @@
   "types": "dist/index.d.ts",
   "typings": "dist/index.d.ts",
   "scripts": {
-    "publish": "npm publish --access public",
     "build": "tsc && node build.js",
     "benchmark": "node benchmark/list.mjs",
     "test": "npm run build && npm run test:types && node --test test/regression.test.js test/type-safety.test.js",
     "test:types": "tsc --noEmit --strict --target ESNext --module NodeNext test/typecheck.mts",
-    "doc": "typedoc --options typedoc.json"
+    "doc": "typedoc --options typedoc.json",
+    "prepack": "npm run build"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jyostudio/list.git"
   },
   "keywords": [
-    "list"
+    "list",
+    "typed",
+    "array",
+    "collection",
+    "overload",
+    "json-schema"
   ],
   "author": "nivk",
   "license": "MIT",
@@ -35,5 +40,9 @@
     "typedoc": "^0.28.14",
     "typescript": "^5.9.3",
     "@jyostudio/overload": "^0.2.0"
-  }
+  },
+  "files": [
+    "dist",
+    "src"
+  ]
 }

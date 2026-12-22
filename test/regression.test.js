@@ -9,6 +9,7 @@ for (const [name, api] of [['默认版', plain], ['Schema 版', full]]) {
     const List = api.default;
 
     test(`${name}：公共导出和重载类型标记`, () => {
+        assert.equal(Object.hasOwn(api.ReadOnlyList, 'T'), false);
         const Numbers = List.T(Number);
         const list = new Numbers([1, 2]);
         assert.ok(list instanceof api.ReadOnlyList);
